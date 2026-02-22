@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ViewEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
-class WriteSubscriber extends AbstractController implements EventSubscriberInterface
+class   WriteSubscriber extends AbstractController implements EventSubscriberInterface
 {
     public static function getSubscribedEvents(): array
     {
