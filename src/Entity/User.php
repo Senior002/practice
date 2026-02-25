@@ -111,7 +111,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
     ],
     normalizationContext: ['groups' => ['user:read', 'users:read']],
-    denormalizationContext: ['groups' => ['user:write']],
+    denormalizationContext: ['groups' => ['user:write'], 'api_assign_object_to_populate' => true,],
     extraProperties: [
         'standard_put' => true,
     ],
@@ -215,7 +215,7 @@ class User implements
 
         return $this;
     }
-
+    #[\Deprecated('Added')]
     public function eraseCredentials(): void
     {
     }
