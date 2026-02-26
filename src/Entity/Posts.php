@@ -147,7 +147,6 @@ class Posts implements
         return $this;
     }
 
-    // Qulay helper: post “o‘chirilganmi?”
     public function deletedAt(): bool
     {
         return $this->deletedAt !== null;
@@ -161,7 +160,6 @@ class Posts implements
 
     public function getLikesCount(): int
     {
-        // Oddiy variant. Keyin performance uchun COUNT queryga o‘tkazsa bo‘ladi.
         return $this->likes->count();
     }
 
