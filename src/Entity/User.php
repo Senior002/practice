@@ -12,6 +12,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation;
+use App\Component\User\Dtos\LoginRequestDto;
 use App\Component\User\Dtos\RefreshTokenRequestDto;
 use App\Component\User\Dtos\TokensDto;
 use App\Controller\DeleteAction;
@@ -74,9 +75,9 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Post(
             uriTemplate: 'users/auth',
             controller: UserAuthAction::class,
-            openapi: new Operation(
-                summary: 'Authorization'
-            ),
+            openapi: new Operation(summary: 'Authorization'),
+            denormalizationContext: ['groups' => ['user:auth:write']],
+            input: LoginRequestDto::class,
             output: TokensDto::class,
             name: 'auth',
         ),
@@ -150,6 +151,20 @@ class User implements
     #[Assert\Length(min: 6, minMessage: 'Password must be at least {{ limit }} characters long')]
     private ?string $password = null;
 
+    #[ORM\Column(type: 'string', length: 30, unique: true)]
+    #[Assert\Length(min: 3, max: 30)]
+    #[Assert\Regex(pattern: '/^[a-zA-Z0-9._]+$/', message: 'Username can contain letters, numbers, dot and underscore only')]
+    #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write'])]
+    private ?string $username = null;
+
+    #[ORM\Column(type: 'string', length: 120, nullable: true)]
+    #[Assert\Length(min: 2, max: 120)]
+    #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write'])]
+    private ?string $fullName = null;
+
+    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
+    #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write'])]
+    private ?\DateTimeInterface $birthday = null;
     #[ORM\Column(type: 'array')]
     #[Groups(['user:read'])]
     private array $roles = [];
@@ -201,6 +216,39 @@ class User implements
         return $this;
     }
 
+    public function getUsername(): ?string
+    {
+        return $this->username;
+    }
+
+    public function setUsername(string $username): self
+    {
+        $this->username = $username;
+        return $this;
+    }
+
+    public function getFullName(): ?string
+    {
+        return $this->fullName;
+    }
+
+    public function setFullName(?string $fullName): self
+    {
+        $this->fullName = $fullName;
+        return $this;
+    }
+
+    public function getBirthday(): ?\DateTimeInterface
+    {
+        return $this->birthday;
+    }
+
+    public function setBirthday(?\DateTimeInterface $birthday): self
+    {
+        $this->birthday = $birthday;
+        return $this;
+    }
+
     public function getRoles(): array
     {
         $roles = $this->roles;
@@ -222,7 +270,7 @@ class User implements
 
     public function getUserIdentifier(): string
     {
-        return (string)$this->getId();
+        return (string) ($this->username ?? $this->email ?? $this->id);
     }
 
     public function addRole(string $role): self
@@ -251,11 +299,6 @@ class User implements
     public function getSalt(): string
     {
         return '';
-    }
-
-    public function getUsername(): string
-    {
-        return $this->getEmail();
     }
 
     public function getEmail(): ?string

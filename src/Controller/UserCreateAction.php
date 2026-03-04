@@ -30,7 +30,7 @@ class UserCreateAction extends AbstractController
             throw new BadRequestHttpException('Email already taken');
         }
 
-        $user = $userFactory->create($data->getEmail(), $data->getPassword());
+        $user = $userFactory->create($data->getEmail(), $data->getPassword(), $data->getUsername(), $data->getFullName(), $data->getBirthday());
         $userManager->save($user, true);
 
         return $user;
