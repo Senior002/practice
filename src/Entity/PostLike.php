@@ -13,7 +13,20 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: PostLikeRepository::class)]
 #[ORM\Table(name: 'post_like')]
 #[ORM\UniqueConstraint(name: 'unique_like_user_post', columns: ['user_id', 'post_id'])]
-#[ApiResource]
+#[ApiResource(
+    operations: [
+        new Post(
+            uriTemplate: '/api/posts/{id}/like',
+            controller: PostLikeController::class,
+            name: 'post_like',
+        ),
+        new Delete(
+            uriTemplate: '/api/posts/{id}/unlike',
+            controller: PostLikeController::class,
+            name: 'post_unlike',
+        ),
+    ]
+)]
 class PostLike
 {
     #[ORM\Id]
