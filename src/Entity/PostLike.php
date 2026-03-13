@@ -16,13 +16,21 @@ use Doctrine\ORM\Mapping as ORM;
 #[ApiResource(
     operations: [
         new Post(
-            uriTemplate: '/api/posts/{id}/like',
+            uriTemplate: '/posts/{id}/like',
             controller: PostLikeController::class,
+            security: "is_granted('ROLE_USER')",
+            output: false,
+            read: false,
+            deserialize: false,
             name: 'post_like',
         ),
         new Delete(
-            uriTemplate: '/api/posts/{id}/unlike',
+            uriTemplate: '/posts/{id}/unlike',
             controller: PostLikeController::class,
+            security: "is_granted('ROLE_USER')",
+            output: false,
+            read: false,
+            deserialize: false,
             name: 'post_unlike',
         ),
     ]
@@ -63,6 +71,7 @@ class PostLike
     public function setPost(?Posts $post): static
     {
         $this->post = $post;
+
         return $this;
     }
 
@@ -74,6 +83,7 @@ class PostLike
     public function setUser(?User $user): static
     {
         $this->user = $user;
+
         return $this;
     }
 

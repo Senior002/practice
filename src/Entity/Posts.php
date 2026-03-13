@@ -3,6 +3,11 @@
 namespace App\Entity;
 
 use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Delete;
+use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Post;
+use App\Controller\PostFeedController;
 use App\Entity\Interfaces\CreatedAtSettableInterface;
 use App\Entity\Interfaces\DeletedAtSettableInterface;
 use App\Entity\Interfaces\UpdatedAtSettableInterface;
@@ -15,6 +20,17 @@ use Symfony\Component\Serializer\Annotation\Groups;
 
 #[ORM\Entity(repositoryClass: PostRepository::class)]
 #[ApiResource(
+    operations: [
+        new GetCollection(
+            uriTemplate: '/posts',
+            controller: PostFeedController::class,
+            output: false,
+            read: false
+        ),
+        new Get(),
+        new Post(),
+        new Delete(),
+    ],
     normalizationContext: ['groups' => ['post:read']],
     denormalizationContext: ['groups' => ['post:write']]
 )]
@@ -26,10 +42,9 @@ class Posts implements
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    #[Groups(['post:read'])]
+    #[Groups(['post:read', 'comment:read'])]
     private ?int $id = null;
 
-    // Postda rasm/video bo‘lishi mumkin, bo‘lmasligi ham mumkin deb qoldirdim
     #[ORM\ManyToOne(targetEntity: MediaObject::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     #[Groups(['post:read', 'post:write'])]
@@ -52,9 +67,7 @@ class Posts implements
     #[Groups(['post:read'])]
     private ?\DateTimeImmutable $updatedAt = null;
 
-    // Soft delete: postni DBdan o‘chirmaymiz, faqat belgilaymiz
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    #[Groups(['post:read'])]
     private ?\DateTimeImmutable $deletedAt = null;
 
     /**
@@ -132,7 +145,10 @@ class Posts implements
 
     public function setUpdatedAt(?\DateTimeInterface $updatedAt): static
     {
-        $this->updatedAt = $updatedAt ? \DateTimeImmutable::createFromInterface($updatedAt) : null;
+        $this->updatedAt = $updatedAt
+            ? \DateTimeImmutable::createFromInterface($updatedAt)
+            : null;
+
         return $this;
     }
 
@@ -143,34 +159,83 @@ class Posts implements
 
     public function setDeletedAt(?\DateTimeInterface $deletedAt): static
     {
-        $this->deletedAt = $deletedAt ? \DateTimeImmutable::createFromInterface($deletedAt) : null;
+        $this->deletedAt = $deletedAt
+            ? \DateTimeImmutable::createFromInterface($deletedAt)
+            : null;
+
         return $this;
     }
 
-    // Qulay helper: post “o‘chirilganmi?”
     public function deletedAt(): bool
     {
         return $this->deletedAt !== null;
     }
 
-    /** @return Collection<int, PostLike> */
+    /**
+     * @return Collection<int, PostLike>
+     */
     public function getLikes(): Collection
     {
         return $this->likes;
     }
 
-    public function getLikesCount(): int
+    public function addLike(PostLike $like): static
     {
-        // Oddiy variant. Keyin performance uchun COUNT queryga o‘tkazsa bo‘ladi.
-        return $this->likes->count();
+        if (!$this->likes->contains($like)) {
+            $this->likes->add($like);
+            $like->setPost($this);
+        }
+
+        return $this;
     }
 
-    /** @return Collection<int, Comment> */
+    public function removeLike(PostLike $like): static
+    {
+        if ($this->likes->removeElement($like)) {
+            if ($like->getPost() === $this) {
+                $like->setPost(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, Comment>
+     */
     public function getComments(): Collection
     {
         return $this->comments;
     }
 
+    public function addComment(Comment $comment): static
+    {
+        if (!$this->comments->contains($comment)) {
+            $this->comments->add($comment);
+            $comment->setPost($this);
+        }
+
+        return $this;
+    }
+
+    public function removeComment(Comment $comment): static
+    {
+        if ($this->comments->removeElement($comment)) {
+            if ($comment->getPost() === $this) {
+                $comment->setPost(null);
+            }
+        }
+
+        return $this;
+    }
+
+    #[Groups(['post:read'])]
+    public function getLikesCount(): int
+    {
+        return $this->likes->count();
+    }
+
+    #[Groups(['post:read'])]
     public function getCommentsCount(): int
     {
         return $this->comments->count();

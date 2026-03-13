@@ -18,7 +18,6 @@ class PostLikeService
 
     public function like(Posts $post, User $user): void
     {
-        // tez tekshiruv
         if ($this->repo->isLikedByUser($user, $post)) {
             return;
         }
@@ -31,8 +30,6 @@ class PostLikeService
             $this->em->persist($like);
             $this->em->flush();
         } catch (UniqueConstraintViolationException) {
-            // parallel request/double click bo‘lsa ham DB unique himoya qiladi
-            // bu yerda jim qaytamiz (already liked)
         }
     }
 

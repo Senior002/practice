@@ -41,7 +41,6 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Annotation\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
-
 #[ApiResource(
     operations: [
         new GetCollection(
@@ -53,6 +52,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Post(
             controller: UserCreateAction::class,
+            output: TokensDto::class,
         ),
         new Patch(
             denormalizationContext: ['groups' => ['user:put:write']],
@@ -65,9 +65,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Post(
             uriTemplate: 'users/about_me',
             controller: UserAboutMeAction::class,
-            openapi: new Operation(
-                summary: 'Shows info about the authenticated user'
-            ),
+            openapi: new Operation(summary: 'Shows info about the authenticated user'),
             denormalizationContext: ['groups' => ['user:empty:body']],
             input: false,
             name: 'aboutMe',
@@ -84,9 +82,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Post(
             uriTemplate: 'users/auth/refreshToken',
             controller: UserAuthByRefreshTokenAction::class,
-            openapi: new Operation(
-                summary: 'Authorization by refreshToken'
-            ),
+            openapi: new Operation(summary: 'Authorization by refreshToken'),
             input: RefreshTokenRequestDto::class,
             output: TokensDto::class,
             name: 'authByRefreshToken',
@@ -94,32 +90,27 @@ use Symfony\Component\Validator\Constraints as Assert;
         new Post(
             uriTemplate: 'users/is_unique_email',
             controller: UserIsUniqueEmailAction::class,
-            openapi: new Operation(
-                summary: 'Checks email for uniqueness'
-            ),
+            openapi: new Operation(summary: 'Checks email for uniqueness'),
             denormalizationContext: ['groups' => ['user:isUniqueEmail:write']],
             name: 'isUniqueEmail',
         ),
         new Patch(
             uriTemplate: 'users/{id}/password',
             controller: UserChangePasswordAction::class,
-            openapi: new Operation(
-                summary: 'Changes password'
-            ),
+            openapi: new Operation(summary: 'Changes password'),
             denormalizationContext: ['groups' => ['user:changePassword:write']],
             security: "object == user || is_granted('ROLE_ADMIN')",
             name: 'changePassword',
         ),
     ],
     normalizationContext: ['groups' => ['user:read', 'users:read']],
-    denormalizationContext: ['groups' => ['user:write'], 'api_assign_object_to_populate' => true,],
+    denormalizationContext: ['groups' => ['user:write'], 'api_assign_object_to_populate' => true],
     extraProperties: [
         'standard_put' => true,
     ],
 )]
 #[ApiFilter(OrderFilter::class, properties: ['id', 'createdAt', 'updatedAt', 'email'])]
 #[ApiFilter(SearchFilter::class, properties: ['id' => 'exact', 'email' => 'partial'])]
-//#[UniqueEntity('email', message: 'This email is already used')]
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 class User implements
     UserInterface,
@@ -130,7 +121,6 @@ class User implements
     DeletedBySettableInterface,
     PasswordAuthenticatedUserInterface
 {
-//    use CreatedUpdatedDeletedAtAndByTrait;
     use CreatedAtAccessorsTrait;
     use UpdatedAtAndByAccessorsTrait;
     use DeletedAtAndByAccessorsTrait;
@@ -138,12 +128,12 @@ class User implements
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer')]
-    #[Groups(['users:read'])]
+    #[Groups(['users:read', 'user:read', 'post:read', 'comment:read'])]
     private ?int $id = null;
 
     #[ORM\Column(type: 'string', length: 255)]
     #[Assert\Email]
-    #[Groups(['users:read', 'user:write', 'user:put:write', 'user:isUniqueEmail:write'])]
+    #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write', 'user:isUniqueEmail:write'])]
     private ?string $email = null;
 
     #[ORM\Column(type: 'string', length: 255)]
@@ -154,7 +144,7 @@ class User implements
     #[ORM\Column(type: 'string', length: 30, unique: true)]
     #[Assert\Length(min: 3, max: 30)]
     #[Assert\Regex(pattern: '/^[a-zA-Z0-9._]+$/', message: 'Username can contain letters, numbers, dot and underscore only')]
-    #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write'])]
+    #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write', 'post:read', 'comment:read'])]
     private ?string $username = null;
 
     #[ORM\Column(type: 'string', length: 120, nullable: true)]
@@ -165,6 +155,7 @@ class User implements
     #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
     #[Groups(['users:read', 'user:read', 'user:write', 'user:put:write'])]
     private ?\DateTimeInterface $birthday = null;
+
     #[ORM\Column(type: 'array')]
     #[Groups(['user:read'])]
     private array $roles = [];
@@ -193,10 +184,16 @@ class User implements
     #[ORM\OneToMany(targetEntity: Posts::class, mappedBy: 'user')]
     private Collection $posts;
 
+    /**
+     * @var Collection<int, Comment>
+     */
+    #[ORM\OneToMany(targetEntity: Comment::class, mappedBy: 'user')]
+    private Collection $comments;
 
     public function __construct()
     {
         $this->posts = new ArrayCollection();
+        $this->comments = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -212,7 +209,6 @@ class User implements
     public function setPassword(string $password): self
     {
         $this->password = $password;
-
         return $this;
     }
 
@@ -260,9 +256,9 @@ class User implements
     public function setRoles(array $roles): self
     {
         $this->roles = $roles;
-
         return $this;
     }
+
     #[\Deprecated('Added')]
     public function eraseCredentials(): void
     {
@@ -309,7 +305,6 @@ class User implements
     public function setEmail(string $email): self
     {
         $this->email = $email;
-
         return $this;
     }
 
@@ -334,9 +329,37 @@ class User implements
     public function removePost(Posts $post): static
     {
         if ($this->posts->removeElement($post)) {
-            // set the owning side to null (unless already changed)
             if ($post->getUser() === $this) {
                 $post->setUser(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, Comment>
+     */
+    public function getComments(): Collection
+    {
+        return $this->comments;
+    }
+
+    public function addComment(Comment $comment): static
+    {
+        if (!$this->comments->contains($comment)) {
+            $this->comments->add($comment);
+            $comment->setUser($this);
+        }
+
+        return $this;
+    }
+
+    public function removeComment(Comment $comment): static
+    {
+        if ($this->comments->removeElement($comment)) {
+            if ($comment->getUser() === $this) {
+                $comment->setUser(null);
             }
         }
 
