@@ -10,7 +10,28 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: PostLikeRepository::class)]
 #[ORM\Table(name: 'post_like')]
 #[ORM\UniqueConstraint(name: 'unique_like_user_post', columns: ['user_id', 'post_id'])]
-#[ApiResource]
+#[ApiResource(
+    operations: [
+        new Post(
+            uriTemplate: '/posts/{id}/like',
+            controller: PostLikeController::class,
+            security: "is_granted('ROLE_USER')",
+            output: false,
+            read: false,
+            deserialize: false,
+            name: 'post_like',
+        ),
+        new Delete(
+            uriTemplate: '/posts/{id}/unlike',
+            controller: PostLikeController::class,
+            security: "is_granted('ROLE_USER')",
+            output: false,
+            read: false,
+            deserialize: false,
+            name: 'post_unlike',
+        ),
+    ]
+)]
 class PostLike
 {
     #[ORM\Id]
@@ -47,6 +68,7 @@ class PostLike
     public function setPost(?Posts $post): static
     {
         $this->post = $post;
+
         return $this;
     }
 
@@ -58,6 +80,7 @@ class PostLike
     public function setUser(?User $user): static
     {
         $this->user = $user;
+
         return $this;
     }
 
