@@ -19,20 +19,22 @@ class PostLikeRepository extends ServiceEntityRepository
     {
         return $this->findOneBy([
             'user' => $user,
-            'post' => $post
+            'post' => $post,
         ]);
     }
 
     public function isLikedByUser(User $user, Posts $post): bool
     {
-        return (bool) $this->createQueryBuilder('pl')
-        ->select('1')
-        ->andWhere('pl.user = :user')
-        ->andWhere('pl.post = :post')
-        ->setParameter('user', $user)
-        ->setParameter('post', $post)
-        ->getQuery()
-        ->getOneOrNullResult();
+        $count = (int) $this->createQueryBuilder('pl')
+            ->select('COUNT(pl.id)')
+            ->andWhere('pl.user = :user')
+            ->andWhere('pl.post = :post')
+            ->setParameter('user', $user)
+            ->setParameter('post', $post)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return $count > 0;
     }
 
     public function countForPost(Posts $post): int
@@ -43,5 +45,36 @@ class PostLikeRepository extends ServiceEntityRepository
             ->setParameter('post', $post)
             ->getQuery()
             ->getSingleScalarResult();
+    }
+
+    /**
+     * @param Posts[] $posts
+     * @return int[]
+     */
+    public function findLikedPostIdsByUserAndPosts(User $user, array $posts): array
+    {
+        if ($posts === []) {
+            return [];
+        }
+
+        $postIds = array_map(
+            static fn (Posts $post) => $post->getId(),
+            array_filter($posts, static fn ($post) => $post instanceof Posts && $post->getId() !== null)
+        );
+
+        if ($postIds === []) {
+            return [];
+        }
+
+        $rows = $this->createQueryBuilder('pl')
+            ->select('IDENTITY(pl.post) AS postId')
+            ->andWhere('pl.user = :user')
+            ->andWhere('pl.post IN (:postIds)')
+            ->setParameter('user', $user)
+            ->setParameter('postIds', $postIds)
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row) => (int) $row['postId'], $rows);
     }
 }

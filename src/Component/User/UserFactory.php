@@ -14,12 +14,24 @@ class UserFactory
     {
     }
 
-    public function create(string $email, string $password): User
-    {
+    public function create(
+        string $email,
+        string $password,
+        string $username,
+        ?string $fullName = null,
+        ?\DateTimeInterface $birthday = null
+    ): User {
         $user = new User();
+
         $user->setEmail($email);
+        $user->setUsername($username);
+        $user->setFullName($fullName);
         $user->setCreatedAt(new DateTime());
-        $user->setPassword($this->passwordEncoder->hashPassword($user, $password));
+        $user->setBirthday($birthday);
+
+        $user->setPassword(
+            $this->passwordEncoder->hashPassword($user, $password)
+        );
 
         return $user;
     }

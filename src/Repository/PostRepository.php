@@ -6,9 +6,6 @@ use App\Entity\Posts;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
-/**
- * @extends ServiceEntityRepository<Posts>
- */
 class PostRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
@@ -16,9 +13,14 @@ class PostRepository extends ServiceEntityRepository
         parent::__construct($registry, Posts::class);
     }
 
+    /**
+     * @return Posts[]
+     */
     public function findFeed(int $limit = 20, int $offset = 0): array
     {
         return $this->createQueryBuilder('p')
+            ->leftJoin('p.user', 'u')->addSelect('u')
+            ->leftJoin('p.media', 'm')->addSelect('m')
             ->andWhere('p.deletedAt IS NULL')
             ->orderBy('p.createdAt', 'DESC')
             ->setMaxResults($limit)
@@ -30,11 +32,12 @@ class PostRepository extends ServiceEntityRepository
     public function findOneActive(int $id): ?Posts
     {
         return $this->createQueryBuilder('p')
+            ->leftJoin('p.user', 'u')->addSelect('u')
+            ->leftJoin('p.media', 'm')->addSelect('m')
             ->andWhere('p.id = :id')
             ->andWhere('p.deletedAt IS NULL')
             ->setParameter('id', $id)
             ->getQuery()
             ->getOneOrNullResult();
     }
-
 }
